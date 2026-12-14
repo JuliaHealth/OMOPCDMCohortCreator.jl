@@ -156,12 +156,42 @@ end
 """
 GenerateTables(conn; inplace = true, exported = false)
 
-Generates Julia representations of all tables found in a given OMOP CDM database.
+Generates Julia representations of all tables found in a given OMOP CDM database
+by reflecting the database with FunSQL.
+
+[`GenerateDatabaseDetails`](@ref) must be called before `GenerateTables` to set
+the database dialect and schema used for reflection.
 
 # Arguments:
 
-- `dialect::Symbol` - the dialect used for SQL queries (to see what is dialects are available, see here: https://mechanicalrabbit.github.io/FunSQL.jl/stable/reference/#FunSQL.SQLDialect)
-- `schema::String` - the name of the database schema being used.
+- `conn` - database connection using DBInterface
+
+# Keyword Arguments:
+
+- `inplace::Bool` - if `true`, define a global variable in the
+  `OMOPCDMCohortCreator` module for each table, named after the table in
+  lowercase (for example, the `person` table becomes
+  `OMOPCDMCohortCreator.person`), so the package's other functions can use the
+  tables internally. Default: `true`
+- `exported::Bool` - if `true`, also return the generated tables as a
+  dictionary mapping each lowercase table name, as a `Symbol`, to its FunSQL
+  table representation. Default: `false`
+
+# Returns:
+
+- If `exported` is `true`, a `Dict` mapping lowercase table names (`Symbol`s)
+  to their FunSQL table representations.
+- Otherwise, `conn`, the database connection passed in.
+
+# Example
+
+```julia
+GenerateDatabaseDetails(:sqlite, "main")
+GenerateTables(conn)
+
+# Or, to get the tables back as a dictionary instead:
+tables = GenerateTables(conn; inplace = false, exported = true)
+```
 """
 function GenerateTables(conn; inplace = true, exported = false)
 
