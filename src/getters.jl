@@ -971,12 +971,6 @@ function GetVisitCondition(
 
 end
 
-#= TODO: Write tests for GetVisitPlaceOfService
-Only needs one or two tests; may be difficult to test as I do not think Eunomia has anything other than missing
-labels: tests, good first issue
-assignees: VarshC
-=#
-
 """
 GetVisitPlaceOfService(visit_ids, conn; tab = visit_occurrence, join_tab = care_site)
 
@@ -990,13 +984,13 @@ Given a list of visit IDs, find their place of service
 
 # Keyword Arguments:
 
-- `tab` - the `SQLTable` representing the Condition Occurrence table; default `visit_occurrence`
+- `tab` - the `SQLTable` representing the Visit Occurrence table; default `visit_occurrence`
 
-- `join_tab` - the `SQLTable` representing the Person table; default `care_site`
+- `join_tab` - the `SQLTable` representing the Care Site table; default `care_site`
 
 # Returns
 
-- `df::DataFrame` - a two column `DataFrame` comprised of columns: `:visit_occurrence_id` and `:condition_concept_id`
+- `df::DataFrame` - a two column `DataFrame` comprised of columns: `:visit_occurrence_id` and `:place_of_service_concept_id`. Visits whose `care_site_id` has no matching row in `join_tab` are omitted (inner join).
 """
 function GetVisitPlaceOfService(
     visit_ids,
@@ -1012,11 +1006,12 @@ function GetVisitPlaceOfService(
 end
 
 """
-function GetVisitPlaceOfService(df:DataFrame, conn; tab = visit_occurrence, join_tab=care_site)
+    GetVisitPlaceOfService(df::DataFrame, conn; tab = visit_occurrence, join_tab = care_site)
 
-Given a `DataFrame` with a `:visit_occurrence_ids` column, return the `DataFrame` with an associated `:visit_occurrence_id` and `:condition_concept_id` for each `visit_id` in the `DataFrame` joined by `care_site` table.
+Given a `DataFrame` with a `:visit_occurrence_id` column, return it with the
+`:place_of_service_concept_id` for each visit joined on from the `care_site` table.
 
-Multiple dispatch that accepts all other arguments like in `GetVisitPlaceOfService(ids, conn; tab = visit_occurrence, join_tab=care_site)`
+Multiple dispatch that accepts all other arguments like in `GetVisitPlaceOfService(ids, conn; tab = visit_occurrence, join_tab = care_site)`.
 """
 
 function GetVisitPlaceOfService(
@@ -1043,9 +1038,9 @@ Produces SQL statement that, given a list of visit IDs, find their place of serv
 
 # Keyword Arguments:
 
-- `tab` - the `SQLTable` representing the Condition Occurrence table; default `visit_occurrence`
+- `tab` - the `SQLTable` representing the Visit Occurrence table; default `visit_occurrence`
 
-- `join_tab` - the `SQLTable` representing the Person table; default `care_site`
+- `join_tab` - the `SQLTable` representing the Care Site table; default `care_site`
 
 # Returns
 

@@ -159,15 +159,34 @@ end
 
 end
 
-"""
-There is no data currently in the Eunomia database to be tested
-
 @testset "GetVisitPlaceOfService Tests" begin
+    # Eunomia has no usable care_site / place-of-service data, so test
+    # against a small in-memory database instead. `inplace=false` keeps
+    # the Eunomia table globals used by the other tests untouched.
+    pos_conn = SQLite.DB()
+    DBInterface.execute(pos_conn, "CREATE TABLE visit_occurrence (visit_occurrence_id INTEGER, care_site_id INTEGER)")
+    DBInterface.execute(pos_conn, "CREATE TABLE care_site (care_site_id INTEGER, place_of_service_concept_id INTEGER)")
+    DBInterface.execute(pos_conn, "INSERT INTO care_site VALUES (10, 111), (20, 222)")
+    # Visit 3 points at a care_site_id with no matching care_site row.
+    DBInterface.execute(pos_conn, "INSERT INTO visit_occurrence VALUES (1, 10), (2, 20), (3, 999)")
+    pos_tables = GenerateTables(pos_conn; inplace=false, exported=true)
+    pos_kwargs = (tab=pos_tables[:visit_occurrence], join_tab=pos_tables[:care_site])
 
+    expected = DataFrame(visit_occurrence_id=[1, 2], place_of_service_concept_id=[111, 222])
+    # The inner join omits visit 3, which has no matching care site.
+    @test sort(GetVisitPlaceOfService([1, 2, 3], pos_conn; pos_kwargs...), :visit_occurrence_id) == expected
+    @test GetVisitPlaceOfService([2], pos_conn; pos_kwargs...) ==
+          DataFrame(visit_occurrence_id=[2], place_of_service_concept_id=[222])
 
+    # DataFrame dispatch joins the place of service back onto the input.
+    df_result = GetVisitPlaceOfService(DataFrame(visit_occurrence_id=[1, 2]), pos_conn; pos_kwargs...)
+    @test sort(df_result, :visit_occurrence_id).place_of_service_concept_id == [111, 222]
 
+    # SQL-string dispatch selects the place of service from care_site.
+    sql = GetVisitPlaceOfService([1, 2]; pos_kwargs...)
+    @test occursin("place_of_service_concept_id", sql)
+    @test occursin("care_site", sql)
 end
-"""
 
 @testset "GetPatientEthnicity Tests" begin
 	ethnicities = From(OMOPCDMCohortCreator.person) |> Select(Get.person_id, Get.ethnicity_concept_id) |> Limit(20) |> q -> render(q, dialect = OMOPCDMCohortCreator.dialect) |> q -> DBInterface.execute(sqlite_conn, q) |> DataFrame
