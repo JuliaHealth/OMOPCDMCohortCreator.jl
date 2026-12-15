@@ -88,10 +88,33 @@ end
    @test person_list_multiple == res_multiple
 end
 
-#= TODO: Add tests to StateFilterPersonIDs
-This depends on getting the test set for GetPatientState sorted out
-labels: tests, moderate
-=#
-# @testset "StateFilterPersonIDs Tests" begin
-#	
-# end
+@testset "StateFilterPersonIDs Tests" begin
+    # Eunomia location data is not relied on here; test against a small
+    # in-memory database instead. `inplace=false` keeps the Eunomia table
+    # globals used by the other tests untouched.
+    state_conn = SQLite.DB()
+    DBInterface.execute(state_conn, "CREATE TABLE location (location_id INTEGER, state TEXT)")
+    DBInterface.execute(state_conn, "CREATE TABLE person (person_id INTEGER, location_id INTEGER)")
+    DBInterface.execute(state_conn, "INSERT INTO location VALUES (10, 'CA'), (20, 'NY'), (30, 'TX')")
+    # Persons 1 and 3 share a location; person 5 points at a location_id
+    # with no matching location row, and person 6 has no location.
+    DBInterface.execute(state_conn, "INSERT INTO person VALUES (1, 10), (2, 20), (3, 10), (4, 30), (5, 999), (6, NULL)")
+    state_tables = GenerateTables(state_conn; inplace=false, exported=true)
+    state_kwargs = (tab=state_tables[:location], join_tab=state_tables[:person])
+
+    # Single state: the inner join omits persons 5 and 6.
+    @test sort(StateFilterPersonIDs(["CA"], state_conn; state_kwargs...), :person_id) ==
+          DataFrame(person_id=[1, 3])
+
+    # Multiple states; lowercase abbreviations are uppercased by the filter.
+    @test sort(StateFilterPersonIDs(["ca", "ny"], state_conn; state_kwargs...), :person_id) ==
+          DataFrame(person_id=[1, 2, 3])
+
+    # A state with no matching persons returns an empty DataFrame.
+    @test isempty(StateFilterPersonIDs(["ZZ"], state_conn; state_kwargs...))
+
+    # SQL-string dispatch filters on the location state.
+    sql = StateFilterPersonIDs(["CA"]; state_kwargs...)
+    @test occursin("state", sql)
+    @test occursin("person_id", sql)
+end

@@ -241,7 +241,7 @@ Given a list of states, `states`, return from the database individuals found in 
 
 # Returns
 
-- `ids::Vector{Int64}` - the list of persons resulting from the filter
+- `df::DataFrame` - a DataFrame with a `person_id` column listing the persons resulting from the filter
 """
 function StateFilterPersonIDs(states, conn; tab = location, join_tab = person)
     df = DBInterface.execute(conn, StateFilterPersonIDs(states; tab = tab, join_tab = join_tab)) |> DataFrame
